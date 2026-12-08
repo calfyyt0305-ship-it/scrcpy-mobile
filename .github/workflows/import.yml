@@ -1,0 +1,53 @@
+name: Import and Build Scrcpy Mobile
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download source code
+        run: |
+          git clone --depth 1 https://github.com/dhun2666/scrcpy-client-for-android.git /tmp/scrcpy-source
+          rsync -a --exclude='.git' --exclude='.github' /tmp/scrcpy-source/ upstream/
+
+      - name: Save source code
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add upstream
+          git diff --cached --quiet || git commit -m "Import Scrcpy Android source"
+          git push origin HEAD:main
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Build APK
+        working-directory: upstream
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scrcpy-Mobile-APK
+          path: upstream/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
